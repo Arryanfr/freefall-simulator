@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Fall | Engineering Physics Lab</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d30;--panel2:#17243a;--text:#e8eef8;--muted:#9fb0c8;--line:#2b3b55;--cyan:#55d6e8;--orange:#ffb454;--green:#75d6a5}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101b2c);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1180px;margin:auto;padding:28px 18px 50px}.eyebrow{color:var(--cyan);font-size:.75rem;letter-spacing:.16em;font-weight:800}.head{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:22px}.head h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05;margin:8px 0}.head p{color:var(--muted);margin:8px 0 0}.tag{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--green);white-space:nowrap;font-size:.8rem}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:18px}.panel{background:rgba(18,29,48,.94);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 12px 35px #0002}.panel h2{font-size:1rem;margin:0 0 14px}.control{margin:17px 0}.control-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px}.control label{color:var(--muted)}output{font-weight:750;color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan)}.unit{color:var(--muted);font-size:.8rem}.actions{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}button{border:0;border-radius:10px;padding:10px 15px;font-weight:750;cursor:pointer;background:var(--cyan);color:#07131d}button.secondary{background:#263751;color:var(--text);border:1px solid #3a4d69}button:hover{filter:brightness(1.1)}.note{color:var(--muted);font-size:.82rem;margin:14px 0 0}.maincol{display:grid;gap:18px}.scene-wrap{padding:0;overflow:hidden}.scene-head{padding:16px 18px 0;display:flex;justify-content:space-between;align-items:center}.scene-head h2{margin:0}.scene-head span{color:var(--muted);font-size:.8rem}canvas{display:block;width:100%;height:auto}.scene-canvas{padding:8px 12px 14px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:13px}.stat small{display:block;color:var(--muted);font-size:.75rem}.stat strong{font-size:clamp(1.05rem,2vw,1.5rem);font-variant-numeric:tabular-nums}.stat em{font-style:normal;color:var(--muted);font-size:.75rem}.plots{display:grid;grid-template-columns:1fr 1fr;gap:18px}.plot canvas{margin-top:6px}.equations{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.eq{background:var(--panel2);border-radius:12px;padding:12px;border:1px solid var(--line)}.eq small{color:var(--muted);display:block;margin-bottom:5px}.formula{font-family:Cambria,Georgia,serif;font-size:1.2rem}.foot{color:var(--muted);font-size:.8rem;margin-top:16px}.legend{display:flex;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:.78rem}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.status{color:var(--green)}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){main{padding:20px 12px}.head{align-items:start;flex-direction:column}.plots{grid-template-columns:1fr}.equations{grid-template-columns:1fr}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<main>
+  <header class="head"><div><div class="eyebrow">PHYSICS × MECHANICAL ENGINEERING</div><h1>Free Fall Simulator</h1><p>Explore how height and gravity determine an object's motion.</p></div><div class="tag">2D INTERACTIVE LAB · v1.0</div></header>
+  <div class="layout">
+    <aside class="panel">
+      <h2>Simulation parameters</h2>
+      <div class="control"><div class="control-top"><label for="mass">Mass</label><output id="massOut">2.0 kg</output></div><input id="mass" type="range" min="0.5" max="10" step="0.5" value="2"><div class="unit">0.5–10 kg</div></div>
+      <div class="control"><div class="control-top"><label for="height">Initial height</label><output id="heightOut">20 m</output></div><input id="height" type="range" min="5" max="100" step="1" value="20"><div class="unit">5–100 m</div></div>
+      <div class="control"><div class="control-top"><label for="gravity">Gravitational acceleration</label><output id="gravityOut">9.81 m/s²</output></div><input id="gravity" type="range" min="1" max="20" step="0.01" value="9.81"><div class="unit">1–20 m/s²</div></div>
+      <div class="control"><div class="control-top"><label for="speed">Playback speed</label><output id="speedOut">1.0×</output></div><input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><div class="unit">0.25–3× real-time</div></div>
+      <div class="actions"><button id="runBtn">▶ Run</button><button class="secondary" id="resetBtn">↺ Reset</button></div>
+      <p class="note">Assumption: ideal free fall, no air resistance. Mass is shown for engineering context; in this model it does not change acceleration or fall time.</p>
+    </aside>
+    <section class="maincol">
+      <section class="panel scene-wrap"><div class="scene-head"><h2>Motion visualization</h2><span id="state" class="status">Ready</span></div><div class="scene-canvas"><canvas id="scene" width="820" height="390" aria-label="Animated ball falling toward the ground"></canvas></div></section>
+      <div class="stats">
+        <div class="stat"><small>Elapsed time</small><strong id="timeVal">0.000</strong> <em>s</em></div>
+        <div class="stat"><small>Height above ground</small><strong id="positionVal">20.00</strong> <em>m</em></div>
+        <div class="stat"><small>Speed</small><strong id="velocityVal">0.00</strong> <em>m/s</em></div>
+        <div class="stat"><small>Acceleration</small><strong id="accelVal">9.81</strong> <em>m/s²</em></div>
+      </div>
+      <div class="plots">
+        <section class="panel plot"><h2>Position vs time</h2><canvas id="positionPlot" width="500" height="220"></canvas><div class="legend"><span><i class="dot" style="background:#55d6e8"></i>Height y(t)</span></div></section>
+        <section class="panel plot"><h2>Velocity vs time</h2><canvas id="velocityPlot" width="500" height="220"></canvas><div class="legend"><span><i class="dot" style="background:#ffb454"></i>Velocity v(t)</span></div></section>
+      </div>
+      <section class="panel"><h2>Mathematical model</h2><div class="equations">
+        <div class="eq"><small>Position (height above ground)</small><div class="formula">y(t) = h₀ − ½gt²</div></div>
+        <div class="eq"><small>Velocity magnitude</small><div class="formula">v(t) = gt</div></div>
+        <div class="eq"><small>Acceleration magnitude</small><div class="formula">a(t) = g</div></div>
+        <div class="eq"><small>Time to impact</small><div class="formula">tᶠ = √(2h₀ / g)</div></div>
+      </div><p class="foot" id="resultLine">Predicted impact time: 2.019 s · Impact speed: 19.81 m/s · Potential energy: 392.4 J</p></section>
+    </section>
+  </div>
+  <p class="foot">Engineering note: the analytical equations above describe ideal free fall from rest. A later version can add air drag, numerical integration (Euler / Runge–Kutta), and comparison against experimental data.</p>
+</main>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const mass=$('mass'), height=$('height'), gravity=$('gravity'), speed=$('speed');
+ const scene=$('scene'), sctx=scene.getContext('2d');
+ const pcan=$('positionPlot'), pctx=pcan.getContext('2d');
+ const vcan=$('velocityPlot'), vctx=vcan.getContext('2d');
+ let t=0, playing=false, last=0, raf=0;
+ const fmt=(n,d=2)=>Number(n).toFixed(d);
+ const values=()=>({m:+mass.value,h:+height.value,g:+gravity.value,rate:+speed.value});
+ const impact=()=>{const {h,g}=values();return Math.sqrt(2*h/g)};
+ function updateLabels(){const {m,h,g,rate}=values();$('massOut').textContent=fmt(m,1)+' kg';$('heightOut').textContent=fmt(h,0)+' m';$('gravityOut').textContent=fmt(g,2)+' m/s²';$('speedOut').textContent=fmt(rate,2)+'×';$('accelVal').textContent=fmt(g,2);const tf=impact(),vf=Math.sqrt(2*g*h);$('resultLine').textContent=`Predicted impact time: ${fmt(tf,3)} s · Impact speed: ${fmt(vf,2)} m/s · Potential energy: ${fmt(m*g*h,2)} J`;draw();updateStats();}
+ function model(){const {h,g}=values(),tf=impact(),tc=Math.min(t,tf);return {y:Math.max(0,h-.5*g*tc*tc),v:g*tc,tf};}
+ function updateStats(){const {y,v}=model();$('timeVal').textContent=fmt(t,3);$('positionVal').textContent=fmt(y,2);$('velocityVal').textContent=fmt(v,2);}
+ function draw(){const {h,g}=values(),{y,v,tf}=model(),W=scene.width,H=scene.height; sctx.clearRect(0,0,W,H);
+  const grad=sctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#14243b');grad.addColorStop(1,'#0e192a');sctx.fillStyle=grad;sctx.fillRect(0,0,W,H);
+  const groundY=H-48, topY=38, x=270, scale=(groundY-topY)/h, ballY=groundY-y*scale;
+  // subtle grid
+  sctx.strokeStyle='#263a54';sctx.lineWidth=1;for(let i=0;i<=5;i++){let yy=topY+(groundY-topY)*i/5;sctx.beginPath();sctx.moveTo(65,yy);sctx.lineTo(W-35,yy);sctx.stroke();sctx.fillStyle='#93a8c2';sctx.font='12px system-ui';sctx.fillText(fmt(h*(1-i/5),1)+' m',12,yy+4)}
+  // vertical reference and ground
+  sctx.strokeStyle='#7186a2';sctx.setLineDash([5,6]);sctx.beginPath();sctx.moveTo(x,topY);sctx.lineTo(x,groundY);sctx.stroke();sctx.setLineDash([]);
+  sctx.fillStyle='#405a73';sctx.fillRect(55,groundY,W-90,9);sctx.fillStyle='#7186a2';for(let xx=60;xx<W-35;xx+=18){sctx.beginPath();sctx.moveTo(xx,groundY+9);sctx.lineTo(xx-12,groundY+21);sctx.strokeStyle='#405a73';sctx.stroke()}
+  // ball shadow and ball
+  sctx.fillStyle='#0005';sctx.beginPath();sctx.ellipse(x+4,groundY+1,20,5,0,0,Math.PI*2);sctx.fill();
+  const ball=sctx.createRadialGradient(x-8,ballY-9,2,x,ballY,19);ball.addColorStop(0,'#fff1c9');ball.addColorStop(.35,'#ffb454');ball.addColorStop(1,'#d56a25');sctx.fillStyle=ball;sctx.beginPath();sctx.arc(x,ballY,17,0,Math.PI*2);sctx.fill();sctx.strokeStyle='#ffe0a8';sctx.lineWidth=1.5;sctx.stroke();
+  // height bracket
+  sctx.strokeStyle='#55d6e8';sctx.lineWidth=2;sctx.beginPath();sctx.moveTo(330,ballY);sctx.lineTo(330,groundY);sctx.moveTo(323,ballY);sctx.lineTo(337,ballY);sctx.moveTo(323,groundY);sctx.lineTo(337,groundY);sctx.stroke();sctx.fillStyle='#8ce9f3';sctx.font='bold 14px system-ui';sctx.fillText('y = '+fmt(y,2)+' m',345,(ballY+groundY)/2);
+  // velocity arrow
+  if(v>.05){const len=Math.min(105,18+v*4);sctx.strokeStyle='#ffb454';sctx.fillStyle='#ffb454';sctx.lineWidth=3;sctx.beginPath();sctx.moveTo(x+42,ballY-3);sctx.lineTo(x+42,ballY+len);sctx.stroke();sctx.beginPath();sctx.moveTo(x+42,ballY+len+8);sctx.lineTo(x+34,ballY+len-5);sctx.lineTo(x+50,ballY+len-5);sctx.closePath();sctx.fill();sctx.font='bold 13px system-ui';sctx.fillText('v = '+fmt(v,2)+' m/s',x+57,ballY+len/2)}
+  sctx.fillStyle='#d8e4f3';sctx.font='13px system-ui';sctx.fillText('Initial release',x+32,topY+4);sctx.fillStyle='#9fb0c8';sctx.fillText('GROUND',W-115,groundY+34);
+  sctx.fillStyle='#9fb0c8';sctx.font='12px system-ui';sctx.fillText('t = '+fmt(Math.min(t,tf),3)+' s',W-130,28);
+  drawPlot(pctx,pcan,'position');drawPlot(vctx,vcan,'velocity');
+ }
+ function drawPlot(ctx,can,type){const {h,g}=values(),tf=impact(),W=can.width,H=can.height,L=48,R=14,T=15,B=34,pw=W-L-R,ph=H-T-B;ctx.clearRect(0,0,W,H);ctx.fillStyle='#121d30';ctx.fillRect(0,0,W,H);const maxY=type==='position'?h:Math.sqrt(2*g*h);const maxX=tf;ctx.strokeStyle='#344760';ctx.lineWidth=1;ctx.fillStyle='#9fb0c8';ctx.font='11px system-ui';for(let i=0;i<=4;i++){let yy=T+ph*i/4;ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-R,yy);ctx.stroke();let val=type==='position'?maxY*(1-i/4):maxY*(1-i/4);ctx.fillText(fmt(val,type==='position'?0:1),5,yy+4)}for(let i=0;i<=4;i++){let xx=L+pw*i/4;ctx.beginPath();ctx.moveTo(xx,T);ctx.lineTo(xx,T+ph);ctx.stroke();ctx.fillText(fmt(maxX*i/4,1),xx-9,H-12)}ctx.fillStyle='#c5d3e5';ctx.fillText('t (s)',W-38,H-12);
+  ctx.strokeStyle=type==='position'?'#55d6e8':'#ffb454';ctx.lineWidth=3;ctx.beginPath();let samples=100;for(let i=0;i<=samples;i++){let tt=tf*i/samples;let val=type==='position'?h-.5*g*tt*tt:g*tt;let xx=L+pw*tt/tf, yy=T+ph-(val/maxY)*ph;if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)}ctx.stroke();let tc=Math.min(t,tf),val=type==='position'?Math.max(0,h-.5*g*tc*tc):g*tc;let px=L+pw*tc/tf,py=T+ph-(val/maxY)*ph;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
+ }
+ function frame(now){if(!playing)return;if(!last)last=now;let dt=Math.min((now-last)/1000,.05);last=now;t+=dt*values().rate;if(t>=impact()){t=impact();playing=false;$('state').textContent='Impact';$('runBtn').textContent='▶ Run again';}updateStats();draw();if(playing)raf=requestAnimationFrame(frame);}
+ function run(){if(playing){playing=false;cancelAnimationFrame(raf);$('state').textContent='Paused';$('runBtn').textContent='▶ Resume';return;}if(t>=impact())t=0;playing=true;last=0;$('state').textContent='Running';$('runBtn').textContent='Ⅱ Pause';raf=requestAnimationFrame(frame)}
+ function reset(){playing=false;cancelAnimationFrame(raf);t=0;last=0;$('state').textContent='Ready';$('runBtn').textContent='▶ Run';updateStats();draw()}
+ $('runBtn').addEventListener('click',run);$('resetBtn').addEventListener('click',reset);[mass,height,gravity,speed].forEach(el=>el.addEventListener('input',()=>{if(el!==speed)reset();updateLabels()}));updateLabels();
+})();
+</script>
+</body></html>
