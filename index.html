@@ -1,91 +1,201 @@
-<!doctype html>
-<html lang="en">
+from pathlib import Path
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation, FFMpegWriter, PillowWriter
+
+# Create a polished, bilingual Japanese-English free-fall animation as an MP4.
+out_dir = Path("/mnt/data")
+mp4_path = out_dir / "freefall_physics_animation.mp4"
+gif_path = out_dir / "freefall_physics_animation.gif"
+
+g = 9.81
+h0 = 20.0
+m = 2.0
+t_end = np.sqrt(2*h0/g)
+fps = 30
+frames = int(t_end * fps) + 1
+ts = np.linspace(0, t_end, frames)
+
+plt.rcParams.update({
+    "font.family": "DejaVu Sans",
+    "font.size": 10,
+})
+fig = plt.figure(figsize=(12, 6.75), facecolor="#0b1220")
+ax = fig.add_axes([0.05, 0.12, 0.48, 0.78])
+panel = fig.add_axes([0.58, 0.12, 0.37, 0.78])
+for a in (ax, panel):
+    a.set_facecolor("#111c2f")
+
+ax.set_xlim(-2, 2)
+ax.set_ylim(-1, 23)
+ax.set_xticks([])
+ax.set_ylabel("Height / 高さ  (m)", color="#dbeafe", fontsize=11)
+ax.tick_params(colors="#dbeafe")
+for sp in ax.spines.values():
+    sp.set_color("#334155")
+ax.axhline(0, color="#94a3b8", lw=2)
+ax.text(0.05, 0.4, "GROUND / 地面", color="#cbd5e1", fontsize=9)
+ax.plot([0, 0], [0, h0], color="#475569", ls="--", lw=1.2)
+ball, = ax.plot([], [], "o", ms=22, color="#38bdf8", mec="white", mew=1.5)
+trail, = ax.plot([], [], color="#38bdf8", alpha=0.35, lw=3)
+v_arrow = ax.annotate("", xy=(0, 0), xytext=(0, 0),
+                      arrowprops=dict(arrowstyle="-|>", color="#f59e0b", lw=2.5))
+height_line, = ax.plot([], [], color="#a78bfa", lw=2)
+height_text = ax.text(-1.85, h0+0.6, "", color="#c4b5fd", fontsize=10)
+
+panel.axis("off")
+panel.text(0.02, 0.96, "FREE FALL / 自由落下", color="white",
+           fontsize=16, fontweight="bold", transform=panel.transAxes)
+panel.text(0.02, 0.88, "Ideal model: no air resistance / 空気抵抗なし",
+           color="#94a3b8", fontsize=9, transform=panel.transAxes)
+eq = (
+    r"$y(t)=h_0+v_0t-\frac{1}{2}gt^2$" "\n"
+    r"$v(t)=v_0-gt$" "\n"
+    r"$a(t)=-g$" "\n"
+    r"$t_{\mathrm{fall}}=\sqrt{\frac{2h_0}{g}}$" "\n"
+    r"$v_{\mathrm{impact}}=\sqrt{2gh_0}$"
+)
+panel.text(0.02, 0.76, eq, color="#e2e8f0", fontsize=16,
+           linespacing=1.65, transform=panel.transAxes)
+readout = panel.text(0.02, 0.32, "", color="#7dd3fc",
+                     fontsize=12, linespacing=1.8, transform=panel.transAxes)
+panel.text(0.02, 0.08,
+           "m = 2.00 kg    h₀ = 20.00 m    g = 9.81 m/s²\n"
+           "Mass does not change fall time in this ideal model.\n"
+           "この理想モデルでは質量は落下時間に影響しません。",
+           color="#94a3b8", fontsize=8.5, linespacing=1.5,
+           transform=panel.transAxes)
+
+def update(i):
+    t = ts[i]
+    y = max(0, h0 - 0.5*g*t*t)
+    v = -g*t
+    ke = 0.5*m*v*v
+    pe = m*g*y
+    ball.set_data([0], [y])
+    trail.set_data([0, 0], [h0, y])
+    arrow_len = min(4.5, abs(v)*0.22)
+    v_arrow.xy = (0, max(0.2, y-arrow_len))
+    v_arrow.set_position((0, y))
+    height_line.set_data([-0.8, -0.8], [0, y])
+    height_text.set_position((-1.85, max(0.5, y/2)))
+    height_text.set_text(f"y = {y:.2f} m")
+    readout.set_text(
+        f"Time / 時間       {t:5.2f} s\n"
+        f"Position / 位置   {y:5.2f} m\n"
+        f"Velocity / 速度   {v:5.2f} m/s\n"
+        f"Acceleration / 加速度  {-g:5.2f} m/s²\n"
+        f"Kinetic energy / 運動エネルギー  {ke:6.1f} J\n"
+        f"Potential energy / 位置エネルギー {pe:6.1f} J"
+    )
+    return ball, trail, v_arrow, height_line, height_text, readout
+
+anim = FuncAnimation(fig, update, frames=frames, interval=1000/fps, blit=False)
+try:
+    anim.save(mp4_path, writer=FFMpegWriter(fps=fps, bitrate=1800), dpi=120)
+    video_result = "mp4"
+except Exception:
+    anim.save(gif_path, writer=PillowWriter(fps=20))
+    video_result = "gif"
+plt.close(fig)
+
+# Build a standalone interactive web simulator with bilingual Japanese-English labels,
+# derivation, configurable parameters, live canvas animation, and video recording.
+html = r'''<!doctype html>
+<html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Free Fall | Engineering Physics Lab</title>
+<title>Free Fall Lab | 自由落下シミュレーター</title>
 <style>
-:root{--bg:#0b1220;--panel:#121d30;--panel2:#17243a;--text:#e8eef8;--muted:#9fb0c8;--line:#2b3b55;--cyan:#55d6e8;--orange:#ffb454;--green:#75d6a5}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101b2c);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:1180px;margin:auto;padding:28px 18px 50px}.eyebrow{color:var(--cyan);font-size:.75rem;letter-spacing:.16em;font-weight:800}.head{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:22px}.head h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05;margin:8px 0}.head p{color:var(--muted);margin:8px 0 0}.tag{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--green);white-space:nowrap;font-size:.8rem}
-.layout{display:grid;grid-template-columns:320px 1fr;gap:18px}.panel{background:rgba(18,29,48,.94);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 12px 35px #0002}.panel h2{font-size:1rem;margin:0 0 14px}.control{margin:17px 0}.control-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px}.control label{color:var(--muted)}output{font-weight:750;color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan)}.unit{color:var(--muted);font-size:.8rem}.actions{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}button{border:0;border-radius:10px;padding:10px 15px;font-weight:750;cursor:pointer;background:var(--cyan);color:#07131d}button.secondary{background:#263751;color:var(--text);border:1px solid #3a4d69}button:hover{filter:brightness(1.1)}.note{color:var(--muted);font-size:.82rem;margin:14px 0 0}.maincol{display:grid;gap:18px}.scene-wrap{padding:0;overflow:hidden}.scene-head{padding:16px 18px 0;display:flex;justify-content:space-between;align-items:center}.scene-head h2{margin:0}.scene-head span{color:var(--muted);font-size:.8rem}canvas{display:block;width:100%;height:auto}.scene-canvas{padding:8px 12px 14px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:13px}.stat small{display:block;color:var(--muted);font-size:.75rem}.stat strong{font-size:clamp(1.05rem,2vw,1.5rem);font-variant-numeric:tabular-nums}.stat em{font-style:normal;color:var(--muted);font-size:.75rem}.plots{display:grid;grid-template-columns:1fr 1fr;gap:18px}.plot canvas{margin-top:6px}.equations{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.eq{background:var(--panel2);border-radius:12px;padding:12px;border:1px solid var(--line)}.eq small{color:var(--muted);display:block;margin-bottom:5px}.formula{font-family:Cambria,Georgia,serif;font-size:1.2rem}.foot{color:var(--muted);font-size:.8rem;margin-top:16px}.legend{display:flex;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:.78rem}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.status{color:var(--green)}
-@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){main{padding:20px 12px}.head{align-items:start;flex-direction:column}.plots{grid-template-columns:1fr}.equations{grid-template-columns:1fr}.panel{padding:15px}}
-</style>
-</head>
-<body>
-<main>
-  <header class="head"><div><div class="eyebrow">PHYSICS × MECHANICAL ENGINEERING</div><h1>Free Fall Simulator</h1><p>Explore how height and gravity determine an object's motion.</p></div><div class="tag">2D INTERACTIVE LAB · v1.0</div></header>
-  <div class="layout">
-    <aside class="panel">
-      <h2>Simulation parameters</h2>
-      <div class="control"><div class="control-top"><label for="mass">Mass</label><output id="massOut">2.0 kg</output></div><input id="mass" type="range" min="0.5" max="10" step="0.5" value="2"><div class="unit">0.5–10 kg</div></div>
-      <div class="control"><div class="control-top"><label for="height">Initial height</label><output id="heightOut">20 m</output></div><input id="height" type="range" min="5" max="100" step="1" value="20"><div class="unit">5–100 m</div></div>
-      <div class="control"><div class="control-top"><label for="gravity">Gravitational acceleration</label><output id="gravityOut">9.81 m/s²</output></div><input id="gravity" type="range" min="1" max="20" step="0.01" value="9.81"><div class="unit">1–20 m/s²</div></div>
-      <div class="control"><div class="control-top"><label for="speed">Playback speed</label><output id="speedOut">1.0×</output></div><input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><div class="unit">0.25–3× real-time</div></div>
-      <div class="actions"><button id="runBtn">▶ Run</button><button class="secondary" id="resetBtn">↺ Reset</button></div>
-      <p class="note">Assumption: ideal free fall, no air resistance. Mass is shown for engineering context; in this model it does not change acceleration or fall time.</p>
-    </aside>
-    <section class="maincol">
-      <section class="panel scene-wrap"><div class="scene-head"><h2>Motion visualization</h2><span id="state" class="status">Ready</span></div><div class="scene-canvas"><canvas id="scene" width="820" height="390" aria-label="Animated ball falling toward the ground"></canvas></div></section>
-      <div class="stats">
-        <div class="stat"><small>Elapsed time</small><strong id="timeVal">0.000</strong> <em>s</em></div>
-        <div class="stat"><small>Height above ground</small><strong id="positionVal">20.00</strong> <em>m</em></div>
-        <div class="stat"><small>Speed</small><strong id="velocityVal">0.00</strong> <em>m/s</em></div>
-        <div class="stat"><small>Acceleration</small><strong id="accelVal">9.81</strong> <em>m/s²</em></div>
-      </div>
-      <div class="plots">
-        <section class="panel plot"><h2>Position vs time</h2><canvas id="positionPlot" width="500" height="220"></canvas><div class="legend"><span><i class="dot" style="background:#55d6e8"></i>Height y(t)</span></div></section>
-        <section class="panel plot"><h2>Velocity vs time</h2><canvas id="velocityPlot" width="500" height="220"></canvas><div class="legend"><span><i class="dot" style="background:#ffb454"></i>Velocity v(t)</span></div></section>
-      </div>
-      <section class="panel"><h2>Mathematical model</h2><div class="equations">
-        <div class="eq"><small>Position (height above ground)</small><div class="formula">y(t) = h₀ − ½gt²</div></div>
-        <div class="eq"><small>Velocity magnitude</small><div class="formula">v(t) = gt</div></div>
-        <div class="eq"><small>Acceleration magnitude</small><div class="formula">a(t) = g</div></div>
-        <div class="eq"><small>Time to impact</small><div class="formula">tᶠ = √(2h₀ / g)</div></div>
-      </div><p class="foot" id="resultLine">Predicted impact time: 2.019 s · Impact speed: 19.81 m/s · Potential energy: 392.4 J</p></section>
-    </section>
-  </div>
-  <p class="foot">Engineering note: the analytical equations above describe ideal free fall from rest. A later version can add air drag, numerical integration (Euler / Runge–Kutta), and comparison against experimental data.</p>
+:root{--bg:#08111f;--card:#111e31;--card2:#17263d;--line:#2b3d57;--text:#e7eef9;--muted:#9db0c9;--cyan:#53d6f5;--violet:#b5a1ff;--amber:#ffc46b;--green:#7ee0b0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 10% 0%,#142945 0,#08111f 42%);color:var(--text);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:auto;padding:28px 20px 50px}.top{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:22px}
+.kicker{color:var(--cyan);font-size:12px;letter-spacing:.16em;font-weight:700}.top h1{font-size:clamp(26px,4vw,42px);line-height:1.1;margin:8px 0}.sub{color:var(--muted);margin:0}.tag{border:1px solid #36506d;color:#bcd1e9;border-radius:99px;padding:7px 12px;font-size:12px;white-space:nowrap}
+.layout{display:grid;grid-template-columns:330px 1fr;gap:18px}.card{background:linear-gradient(155deg,#14243a,#0f1a2b);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 16px 40px #0002}.card h2{font-size:17px;margin:0 0 14px}.jp{color:var(--muted);font-size:12px;font-weight:500}.control{margin:17px 0}.control label{display:flex;justify-content:space-between;gap:8px;font-weight:650}.control output{color:var(--cyan);font-variant-numeric:tabular-nums}.control input{width:100%;accent-color:var(--cyan);margin-top:10px}.unit{color:var(--muted);font-size:12px}.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}button{border:1px solid #3b5877;background:#1a304b;color:var(--text);padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}button.primary{background:linear-gradient(90deg,#087fa7,#2563a6);border:0}button.record{background:#573023;border-color:#9c573e}button:disabled{opacity:.45;cursor:not-allowed}.note{font-size:12px;color:var(--muted);margin-top:12px}.stage{min-width:0}.canvaswrap{background:#091321;border:1px solid var(--line);border-radius:14px;overflow:hidden}canvas{width:100%;height:auto;display:block}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}.metric{background:#0b1727;border:1px solid #263a54;border-radius:12px;padding:11px}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{font-size:19px;color:var(--cyan);font-variant-numeric:tabular-nums}.lower{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.equation{background:#0b1727;border:1px solid #263a54;border-radius:12px;padding:13px;margin:9px 0}.formula{font:21px Georgia,serif;color:#fff;overflow-wrap:anywhere}.explain{font-size:12px;color:var(--muted);margin-top:4px}.steps{padding-left:20px;color:#d4e0ef}.steps li{margin:9px 0}.videohelp{border-left:3px solid var(--amber);padding:8px 12px;background:#2a241b;border-radius:0 9px 9px 0;color:#f4d9ae;font-size:12px;margin-top:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.lower{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.top{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body><main>
+<header class="top"><div><div class="kicker">PHYSICS × MECHANICAL ENGINEERING</div><h1>Free Fall Lab <span style="color:var(--cyan)">/ 自由落下</span></h1><p class="sub">Interactive 2D simulation · インタラクティブ 2D シミュレーション</p></div><div class="tag">V1.1 · IDEAL MODEL / 理想モデル</div></header>
+<section class="layout">
+<aside class="card"><h2>Simulation setup <span class="jp">/ シミュレーション設定</span></h2>
+<div class="control"><label>Initial height / 初期高さ <output id="hOut">20.0 m</output></label><input id="h" type="range" min="2" max="50" step=".5" value="20"><div class="unit">Height above ground / 地面からの高さ</div></div>
+<div class="control"><label>Initial velocity / 初速度 <output id="v0Out">0.0 m/s</output></label><input id="v0" type="range" min="-10" max="10" step=".5" value="0"><div class="unit">Positive = upward / 正の値は上向き</div></div>
+<div class="control"><label>Gravity / 重力加速度 <output id="gOut">9.81 m/s²</output></label><input id="g" type="range" min="1" max="20" step=".01" value="9.81"></div>
+<div class="control"><label>Mass / 質量 <output id="mOut">2.0 kg</output></label><input id="m" type="range" min=".1" max="20" step=".1" value="2"></div>
+<div class="control"><label>Animation speed / 再生速度 <output id="sOut">1.0×</output></label><input id="speed" type="range" min=".25" max="2" step=".25" value="1"></div>
+<div class="buttons"><button class="primary" id="run">▶ Run / 開始</button><button id="pause">Ⅱ Pause / 一時停止</button><button id="reset">↺ Reset / リセット</button></div>
+<div class="buttons"><button class="record" id="record">● Record video / 動画を録画</button><button id="stopRec" disabled>■ Stop / 停止</button></div>
+<p class="note">Video recording is supported in modern desktop browsers. 動画録画は対応ブラウザで利用できます。</p>
+<div class="videohelp">The model assumes constant gravity and no air resistance. / 重力一定・空気抵抗なしのモデルです。</div>
+</aside>
+<div class="stage card"><h2>Motion visualization <span class="jp">/ 運動の可視化</span></h2><div class="canvaswrap"><canvas id="scene" width="900" height="510"></canvas></div>
+<div class="metrics">
+<div class="metric"><small>Time / 時間</small><strong id="time">0.00 s</strong></div><div class="metric"><small>Height / 高さ</small><strong id="pos">20.00 m</strong></div><div class="metric"><small>Velocity / 速度</small><strong id="vel">0.00 m/s</strong></div><div class="metric"><small>Acceleration / 加速度</small><strong id="acc">−9.81 m/s²</strong></div>
+</div>
+<div class="lower">
+<div><h2>Position–time <span class="jp">/ 位置–時間</span></h2><div class="canvaswrap"><canvas id="posChart" width="430" height="220"></canvas></div></div>
+<div><h2>Velocity–time <span class="jp">/ 速度–時間</span></h2><div class="canvaswrap"><canvas id="velChart" width="430" height="220"></canvas></div></div>
+</div>
+</div></section>
+<section class="lower">
+<div class="card"><h2>Governing equations <span class="jp">/ 基礎方程式</span></h2>
+<div class="equation"><div class="formula">ΣF<sub>y</sub> = m a<sub>y</sub></div><div class="explain">Newton's second law / ニュートンの第2法則. Choose upward as positive.</div></div>
+<div class="equation"><div class="formula">−mg = ma<sub>y</sub> &nbsp; ⇒ &nbsp; a<sub>y</sub> = −g</div><div class="explain">Only gravity acts on the ball / 球に作用する力は重力のみ.</div></div>
+<div class="equation"><div class="formula">v(t) = v<sub>0</sub> − gt</div><div class="explain">Velocity from integrating acceleration / 加速度を積分して速度を求める.</div></div>
+<div class="equation"><div class="formula">y(t) = h<sub>0</sub> + v<sub>0</sub>t − ½gt²</div><div class="explain">Position from integrating velocity / 速度を積分して位置を求める.</div></div>
+<div class="equation"><div class="formula">v² = v<sub>0</sub>² − 2g(y − h<sub>0</sub>)</div><div class="explain">Velocity–position relation (time-independent) / 時間を含まない速度と位置の関係.</div></div>
+</div>
+<div class="card"><h2>Derivation & results <span class="jp">/ 導出と計算結果</span></h2>
+<ol class="steps"><li>Free-body diagram: weight W = mg acts downward. / 力の図：重力 W = mg が下向きに作用。</li><li>Apply Newton's law: ΣF<sub>y</sub> = ma<sub>y</sub>. / 運動方程式を適用。</li><li>Integrate a<sub>y</sub> = −g to obtain velocity and position. / 積分して速度と位置を求める。</li><li>At impact, set y = 0 and solve the quadratic equation. / y = 0 として二次方程式を解く。</li></ol>
+<div class="equation"><div class="explain">Impact time / 落下時間（v₀ = 0 の場合）</div><div class="formula">t<sub>f</sub> = √(2h<sub>0</sub> / g)</div><strong id="tf">2.019 s</strong></div>
+<div class="equation"><div class="explain">Impact speed / 衝突直前の速さ（v₀ = 0）</div><div class="formula">|v<sub>f</sub>| = √(2gh<sub>0</sub>)</div><strong id="vf">19.81 m/s</strong></div>
+<div class="equation"><div class="explain">Weight / 重量</div><div class="formula">W = mg</div><strong id="weight">19.62 N</strong></div>
+<p class="note">Important: mass cancels from the ideal free-fall equation, so it does not change fall time. / 重要：理想的な自由落下では質量が約分されるため、落下時間に影響しません。</p>
+</div></section>
+<footer class="note" style="text-align:center;margin-top:22px">FREE FALL LAB · Physics × Mechanical Engineering · 日本語 / English</footer>
 </main>
 <script>
-(() => {
- const $ = id => document.getElementById(id);
- const mass=$('mass'), height=$('height'), gravity=$('gravity'), speed=$('speed');
- const scene=$('scene'), sctx=scene.getContext('2d');
- const pcan=$('positionPlot'), pctx=pcan.getContext('2d');
- const vcan=$('velocityPlot'), vctx=vcan.getContext('2d');
- let t=0, playing=false, last=0, raf=0;
- const fmt=(n,d=2)=>Number(n).toFixed(d);
- const values=()=>({m:+mass.value,h:+height.value,g:+gravity.value,rate:+speed.value});
- const impact=()=>{const {h,g}=values();return Math.sqrt(2*h/g)};
- function updateLabels(){const {m,h,g,rate}=values();$('massOut').textContent=fmt(m,1)+' kg';$('heightOut').textContent=fmt(h,0)+' m';$('gravityOut').textContent=fmt(g,2)+' m/s²';$('speedOut').textContent=fmt(rate,2)+'×';$('accelVal').textContent=fmt(g,2);const tf=impact(),vf=Math.sqrt(2*g*h);$('resultLine').textContent=`Predicted impact time: ${fmt(tf,3)} s · Impact speed: ${fmt(vf,2)} m/s · Potential energy: ${fmt(m*g*h,2)} J`;draw();updateStats();}
- function model(){const {h,g}=values(),tf=impact(),tc=Math.min(t,tf);return {y:Math.max(0,h-.5*g*tc*tc),v:g*tc,tf};}
- function updateStats(){const {y,v}=model();$('timeVal').textContent=fmt(t,3);$('positionVal').textContent=fmt(y,2);$('velocityVal').textContent=fmt(v,2);}
- function draw(){const {h,g}=values(),{y,v,tf}=model(),W=scene.width,H=scene.height; sctx.clearRect(0,0,W,H);
-  const grad=sctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#14243b');grad.addColorStop(1,'#0e192a');sctx.fillStyle=grad;sctx.fillRect(0,0,W,H);
-  const groundY=H-48, topY=38, x=270, scale=(groundY-topY)/h, ballY=groundY-y*scale;
-  // subtle grid
-  sctx.strokeStyle='#263a54';sctx.lineWidth=1;for(let i=0;i<=5;i++){let yy=topY+(groundY-topY)*i/5;sctx.beginPath();sctx.moveTo(65,yy);sctx.lineTo(W-35,yy);sctx.stroke();sctx.fillStyle='#93a8c2';sctx.font='12px system-ui';sctx.fillText(fmt(h*(1-i/5),1)+' m',12,yy+4)}
-  // vertical reference and ground
-  sctx.strokeStyle='#7186a2';sctx.setLineDash([5,6]);sctx.beginPath();sctx.moveTo(x,topY);sctx.lineTo(x,groundY);sctx.stroke();sctx.setLineDash([]);
-  sctx.fillStyle='#405a73';sctx.fillRect(55,groundY,W-90,9);sctx.fillStyle='#7186a2';for(let xx=60;xx<W-35;xx+=18){sctx.beginPath();sctx.moveTo(xx,groundY+9);sctx.lineTo(xx-12,groundY+21);sctx.strokeStyle='#405a73';sctx.stroke()}
-  // ball shadow and ball
-  sctx.fillStyle='#0005';sctx.beginPath();sctx.ellipse(x+4,groundY+1,20,5,0,0,Math.PI*2);sctx.fill();
-  const ball=sctx.createRadialGradient(x-8,ballY-9,2,x,ballY,19);ball.addColorStop(0,'#fff1c9');ball.addColorStop(.35,'#ffb454');ball.addColorStop(1,'#d56a25');sctx.fillStyle=ball;sctx.beginPath();sctx.arc(x,ballY,17,0,Math.PI*2);sctx.fill();sctx.strokeStyle='#ffe0a8';sctx.lineWidth=1.5;sctx.stroke();
-  // height bracket
-  sctx.strokeStyle='#55d6e8';sctx.lineWidth=2;sctx.beginPath();sctx.moveTo(330,ballY);sctx.lineTo(330,groundY);sctx.moveTo(323,ballY);sctx.lineTo(337,ballY);sctx.moveTo(323,groundY);sctx.lineTo(337,groundY);sctx.stroke();sctx.fillStyle='#8ce9f3';sctx.font='bold 14px system-ui';sctx.fillText('y = '+fmt(y,2)+' m',345,(ballY+groundY)/2);
-  // velocity arrow
-  if(v>.05){const len=Math.min(105,18+v*4);sctx.strokeStyle='#ffb454';sctx.fillStyle='#ffb454';sctx.lineWidth=3;sctx.beginPath();sctx.moveTo(x+42,ballY-3);sctx.lineTo(x+42,ballY+len);sctx.stroke();sctx.beginPath();sctx.moveTo(x+42,ballY+len+8);sctx.lineTo(x+34,ballY+len-5);sctx.lineTo(x+50,ballY+len-5);sctx.closePath();sctx.fill();sctx.font='bold 13px system-ui';sctx.fillText('v = '+fmt(v,2)+' m/s',x+57,ballY+len/2)}
-  sctx.fillStyle='#d8e4f3';sctx.font='13px system-ui';sctx.fillText('Initial release',x+32,topY+4);sctx.fillStyle='#9fb0c8';sctx.fillText('GROUND',W-115,groundY+34);
-  sctx.fillStyle='#9fb0c8';sctx.font='12px system-ui';sctx.fillText('t = '+fmt(Math.min(t,tf),3)+' s',W-130,28);
-  drawPlot(pctx,pcan,'position');drawPlot(vctx,vcan,'velocity');
- }
- function drawPlot(ctx,can,type){const {h,g}=values(),tf=impact(),W=can.width,H=can.height,L=48,R=14,T=15,B=34,pw=W-L-R,ph=H-T-B;ctx.clearRect(0,0,W,H);ctx.fillStyle='#121d30';ctx.fillRect(0,0,W,H);const maxY=type==='position'?h:Math.sqrt(2*g*h);const maxX=tf;ctx.strokeStyle='#344760';ctx.lineWidth=1;ctx.fillStyle='#9fb0c8';ctx.font='11px system-ui';for(let i=0;i<=4;i++){let yy=T+ph*i/4;ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-R,yy);ctx.stroke();let val=type==='position'?maxY*(1-i/4):maxY*(1-i/4);ctx.fillText(fmt(val,type==='position'?0:1),5,yy+4)}for(let i=0;i<=4;i++){let xx=L+pw*i/4;ctx.beginPath();ctx.moveTo(xx,T);ctx.lineTo(xx,T+ph);ctx.stroke();ctx.fillText(fmt(maxX*i/4,1),xx-9,H-12)}ctx.fillStyle='#c5d3e5';ctx.fillText('t (s)',W-38,H-12);
-  ctx.strokeStyle=type==='position'?'#55d6e8':'#ffb454';ctx.lineWidth=3;ctx.beginPath();let samples=100;for(let i=0;i<=samples;i++){let tt=tf*i/samples;let val=type==='position'?h-.5*g*tt*tt:g*tt;let xx=L+pw*tt/tf, yy=T+ph-(val/maxY)*ph;if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)}ctx.stroke();let tc=Math.min(t,tf),val=type==='position'?Math.max(0,h-.5*g*tc*tc):g*tc;let px=L+pw*tc/tf,py=T+ph-(val/maxY)*ph;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
- }
- function frame(now){if(!playing)return;if(!last)last=now;let dt=Math.min((now-last)/1000,.05);last=now;t+=dt*values().rate;if(t>=impact()){t=impact();playing=false;$('state').textContent='Impact';$('runBtn').textContent='▶ Run again';}updateStats();draw();if(playing)raf=requestAnimationFrame(frame);}
- function run(){if(playing){playing=false;cancelAnimationFrame(raf);$('state').textContent='Paused';$('runBtn').textContent='▶ Resume';return;}if(t>=impact())t=0;playing=true;last=0;$('state').textContent='Running';$('runBtn').textContent='Ⅱ Pause';raf=requestAnimationFrame(frame)}
- function reset(){playing=false;cancelAnimationFrame(raf);t=0;last=0;$('state').textContent='Ready';$('runBtn').textContent='▶ Run';updateStats();draw()}
- $('runBtn').addEventListener('click',run);$('resetBtn').addEventListener('click',reset);[mass,height,gravity,speed].forEach(el=>el.addEventListener('input',()=>{if(el!==speed)reset();updateLabels()}));updateLabels();
-})();
-</script>
-</body></html>
+const $=id=>document.getElementById(id), c=$('scene'),ctx=c.getContext('2d');
+const pc=$('posChart').getContext('2d'),vc=$('velChart').getContext('2d');
+let h=20,v0=0,g=9.81,m=2,speed=1,t=0,playing=false,last=0,raf=0,recorder=null,chunks=[];
+function impactTime(){const d=v0*v0+2*g*h;return (v0+Math.sqrt(d))/g}
+function vals(tt){return {y:Math.max(0,h+v0*tt-.5*g*tt*tt),v:v0-g*tt,a:-g}}
+function fmt(x,n=2){return Number(x).toFixed(n)}
+function updateLabels(){h=+$('h').value;v0=+$('v0').value;g=+$('g').value;m=+$('m').value;speed=+$('speed').value;
+$('hOut').textContent=fmt(h,1)+' m';$('v0Out').textContent=fmt(v0,1)+' m/s';$('gOut').textContent=fmt(g,2)+' m/s²';$('mOut').textContent=fmt(m,1)+' kg';$('sOut').textContent=fmt(speed,2)+'×';
+const tf=impactTime(),vf=Math.sqrt(v0*v0+2*g*h);
+$('tf').textContent=fmt(tf)+' s';$('vf').textContent=fmt(vf)+' m/s';$('weight').textContent=fmt(m*g)+' N';
+if(!playing){t=0;draw()}}
+['h','v0','g','m','speed'].forEach(id=>$(id).addEventListener('input',updateLabels));
+function roundedRect(x,y,w,hh,r){ctx.beginPath();ctx.roundRect(x,y,w,hh,r);ctx.fill()}
+function draw(){
+const W=c.width,H=c.height;ctx.clearRect(0,0,W,H);let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#0b1a2d');grad.addColorStop(1,'#132943');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+const ground=H-66, top=65, scale=(ground-top)/Math.max(h*1.18,5), x=355, y=ground-vals(t).y*scale, r=19;
+ctx.strokeStyle='#37516d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(65,ground);ctx.lineTo(810,ground);ctx.stroke();
+ctx.fillStyle='#91a8c4';ctx.font='15px system-ui';ctx.fillText('GROUND / 地面',675,ground+29);
+for(let i=0;i<=5;i++){let yy=ground-(h*i/5)*scale;ctx.strokeStyle='#29415c';ctx.setLineDash([4,7]);ctx.beginPath();ctx.moveTo(90,yy);ctx.lineTo(780,yy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da4c0';ctx.font='13px system-ui';ctx.fillText(fmt(h*i/5,1)+' m',25,yy+4)}
+ctx.strokeStyle='#a78bfa';ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(x+65,ground-h*scale);ctx.lineTo(x+65,ground);ctx.stroke();ctx.setLineDash([]);
+ctx.fillStyle='#c4b5fd';ctx.font='14px system-ui';ctx.fillText('h₀ = '+fmt(h,2)+' m',x+80,ground-h*scale+15);
+ctx.strokeStyle='#53d6f5';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,ground-h*scale);ctx.lineTo(x,y);ctx.stroke();
+ctx.shadowColor='#53d6f5';ctx.shadowBlur=22;let ball=ctx.createRadialGradient(x-7,y-8,2,x,y,r);ball.addColorStop(0,'#e7fbff');ball.addColorStop(.35,'#53d6f5');ball.addColorStop(1,'#087fa7');ctx.fillStyle=ball;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+const vv=vals(t).v, arrow=Math.min(115,Math.abs(vv)*5);if(Math.abs(vv)>.05){let dir=Math.sign(vv);ctx.strokeStyle='#ffc46b';ctx.fillStyle='#ffc46b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+48,y);ctx.lineTo(x+48,y+dir*arrow);ctx.stroke();ctx.beginPath();ctx.moveTo(x+48,y+dir*arrow);ctx.lineTo(x+40,y+dir*arrow-dir*13);ctx.lineTo(x+56,y+dir*arrow-dir*13);ctx.closePath();ctx.fill();ctx.font='bold 15px system-ui';ctx.fillText('v',x+63,y+dir*arrow/2)}
+ctx.fillStyle='#e7eef9';ctx.font='bold 20px system-ui';ctx.fillText('FREE FALL / 自由落下',570,45);ctx.fillStyle='#9db0c9';ctx.font='14px system-ui';ctx.fillText('Gravity only · 空気抵抗なし',570,69);
+const q=vals(t);$('time').textContent=fmt(t)+' s';$('pos').textContent=fmt(q.y)+' m';$('vel').textContent=fmt(q.v)+' m/s';$('acc').textContent='−'+fmt(g)+' m/s²';
+drawChart(pc,'Position / 位置','m',tt=>Math.max(0,h+v0*tt-.5*g*tt*tt),'#53d6f5',h,0);
+drawChart(vc,'Velocity / 速度','m/s',tt=>v0-g*tt,'#ffc46b',Math.max(Math.abs(v0),Math.abs(v0-g*impactTime())), -Math.max(Math.abs(v0),Math.abs(v0-g*impactTime())));
+}
+function drawChart(c2,title,unit,fn,maxv,minv){let w=c2.canvas.width,hh=c2.canvas.height;c2.clearRect(0,0,w,hh);c2.fillStyle='#091321';c2.fillRect(0,0,w,hh);c2.fillStyle='#dce8f7';c2.font='bold 14px system-ui';c2.fillText(title,16,22);let L=42,R=w-14,T=40,B=hh-30,tf=impactTime();c2.strokeStyle='#29415c';c2.lineWidth=1;for(let i=0;i<=4;i++){let yy=T+(B-T)*i/4;c2.beginPath();c2.moveTo(L,yy);c2.lineTo(R,yy);c2.stroke()}c2.strokeStyle='#59708c';c2.beginPath();c2.moveTo(L,T);c2.lineTo(L,B);c2.lineTo(R,B);c2.stroke();let range=maxv-minv;if(range===0)range=1;c2.strokeStyle=title.startsWith('Position')?'#53d6f5':'#ffc46b';c2.lineWidth=3;c2.beginPath();for(let i=0;i<=100;i++){let tt=tf*i/100,val=fn(tt),xx=L+(R-L)*i/100,yy=B-(val-minv)/range*(B-T);if(i===0)c2.moveTo(xx,yy);else c2.lineTo(xx,yy)}c2.stroke();let xx=L+(R-L)*Math.min(t/tf,1),val=fn(Math.min(t,tf)),yy=B-(val-minv)/range*(B-T);c2.fillStyle='#fff';c2.beginPath();c2.arc(xx,yy,5,0,Math.PI*2);c2.fill();c2.fillStyle='#9db0c9';c2.font='10px system-ui';c2.fillText('0 s',L,B+17);c2.fillText(fmt(tf,2)+' s',R-43,B+17);c2.fillText(unit,L-30,T+4)}
+function frame(now){if(!playing)return;if(!last)last=now;let dt=Math.min((now-last)/1000,.05);last=now;t+=dt*speed;if(t>=impactTime()){t=impactTime();playing=false}$('run').disabled=playing;draw();if(playing)raf=requestAnimationFrame(frame);else $('run').disabled=false}
+$('run').onclick=()=>{if(t>=impactTime())t=0;playing=true;last=0;$('run').disabled=true;raf=requestAnimationFrame(frame)};
+$('pause').onclick=()=>{playing=false;cancelAnimationFrame(raf);$('run').disabled=false};
+$('reset').onclick=()=>{playing=false;cancelAnimationFrame(raf);t=0;$('run').disabled=false;draw()};
+$('record').onclick=()=>{if(!c.captureStream||!window.MediaRecorder){alert('Video recording is not supported in this browser. / このブラウザは動画録画に対応していません。');return}chunks=[];let stream=c.captureStream(30);let mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';recorder=new MediaRecorder(stream,{mimeType:mime});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{let blob=new Blob(chunks,{type:'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='freefall-simulation.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};recorder.start();$('record').disabled=true;$('stopRec').disabled=false;if(!playing)$('run').click()};
+$('stopRec').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();$('record').disabled=false;$('stopRec').disabled=true;$('pause').click()};
+updateLabels();
+</script></body></html>'''
+html_path = out_dir / "freefall_lab_bilingual.html"
+html_path.write_text(html, encoding="utf-8")
+
+print(f"Created web app: {html_path} ({html_path.stat().st_size:,} bytes)")
+print(f"Video output: {mp4_path if video_result == 'mp4' else gif_path}")
+print(f"Video format: {video_result.upper()}")
